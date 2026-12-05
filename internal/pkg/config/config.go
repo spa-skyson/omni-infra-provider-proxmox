@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 
 	"go.yaml.in/yaml/v4"
 )
@@ -71,6 +72,8 @@ func Load(path string) (Config, error) {
 		return Config{}, err
 	}
 
+	cfg.normalizeURL()
+
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err
 	}
@@ -99,6 +102,22 @@ func (c *Config) applyEnv(getenv func(string) string) error {
 	}
 
 	return nil
+}
+
+// normalizeURL appends the Proxmox API prefix the SDK expects. go-proxmox builds
+// request URLs as baseURL + "/nodes" and the like, so a bare "https://pve:8006"
+// makes Proxmox's web server answer "500 no such file '/nodes'".
+func (c *Config) normalizeURL() {
+	url := strings.TrimRight(c.Proxmox.URL, "/")
+	if url == "" {
+		return
+	}
+
+	if !strings.HasSuffix(url, "/api2/json") {
+		url += "/api2/json"
+	}
+
+	c.Proxmox.URL = url
 }
 
 // Validate checks that the config has a URL and one complete set of credentials.

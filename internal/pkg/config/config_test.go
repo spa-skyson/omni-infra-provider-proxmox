@@ -116,3 +116,28 @@ func TestLoadMissingFile(t *testing.T) {
 	_, err := config.Load(filepath.Join(t.TempDir(), "missing.yaml"))
 	require.ErrorContains(t, err, "failed to read Proxmox config file")
 }
+
+func TestLoadNormalizesURL(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		url  string
+		want string
+	}{
+		{name: "bare host", url: "https://pve:8006", want: "https://pve:8006/api2/json"},
+		{name: "trailing slash", url: "https://pve:8006/", want: "https://pve:8006/api2/json"},
+		{name: "already prefixed", url: "https://pve:8006/api2/json", want: "https://pve:8006/api2/json"},
+		{name: "already prefixed trailing slash", url: "https://pve:8006/api2/json/", want: "https://pve:8006/api2/json"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			clearEnv(t)
+			t.Setenv(config.URLEnv, tc.url)
+			t.Setenv(config.TokenIDEnv, "omni@pve!provider")
+			t.Setenv(config.TokenSecretEnv, "secret")
+
+			cfg, err := config.Load("")
+			require.NoError(t, err)
+
+			assert.Equal(t, tc.want, cfg.Proxmox.URL)
+		})
+	}
+}
